@@ -33,6 +33,20 @@ h1{font-size:22px;margin:0;letter-spacing:-.01em}
 .ro #bNew,.ro [data-edit]{display:none}
 .done{opacity:.6}
 .done .name{text-decoration:line-through}
+#rSum{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;font-weight:400}
+.rbox{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.rbox span{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.rbox b{font-size:19px}
+.rday{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--brand);color:var(--on-brand);padding:9px 12px;border-radius:8px;margin:16px 0 8px;font-weight:700;break-after:avoid}
+.rord{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;break-inside:avoid;font-size:15px}
+.rhead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rtime{font-weight:700;color:var(--brand)}
+.rname{font-weight:700;font-size:17px;flex:1}
+.ramt{font-weight:700}
+.rdet{margin:5px 0;white-space:pre-wrap}
+.rmeta{margin:6px 0 2px}
+.rline{font-size:14px;margin-top:4px;white-space:pre-wrap}
+@media print{.rday{background:#e8e8e8!important;color:#000!important;border:1px solid #999}.rord{border-color:#999;font-size:13px}.rbox{border-color:#999}.rtime{color:#000}.tag{border:1px solid #666!important;background:none!important;color:#000!important}}
 .tabs{max-width:1000px;margin:0 auto;display:flex;gap:6px;padding:12px 16px 0}
 .tab{border:0;background:transparent;color:var(--mute);padding:9px 14px;border-radius:10px;font:inherit;font-family:Oswald,"Arial Narrow",system-ui,sans-serif;font-weight:600;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
 .tab.on{background:var(--brand);color:var(--on-brand)}
@@ -261,13 +275,27 @@ function repRows(){
   return sorted(orders).filter(function(o){return (!f||o.date>=f)&&(!t||o.date<=t)&&(!ty||o.type===ty)&&(!m||o.mode===m)});
 }
 function renderRep(){
-  var r=repRows(),ti=0,ot=0,de=0,pu=0,tot=0,cs=0,et=0;
-  r.forEach(function(o){if(o.type==="Tiffin")ti++;else ot++;if(o.mode==="Delivery")de++;else pu++;var a=o.amount||0;tot+=a;if(o.pay==="Cash")cs+=a;else if(o.pay==="E-Transfer")et+=a});
-  $("rSum").innerHTML='<span>Total: '+r.length+'</span><span>Tiffin: '+ti+'</span><span>One-time: '+ot+'</span><span>Delivery: '+de+'</span><span>Pick up: '+pu+'</span><span>Total amount: '+money(tot)+'</span><span>Cash: '+money(cs)+'</span><span>E-Transfer: '+money(et)+'</span>';
+  var r=repRows(),ti=0,ot=0,de=0,pu=0,tot=0,cs=0,et=0,days={};
+  r.forEach(function(o){
+    if(o.type==="Tiffin")ti++;else ot++;
+    if(o.mode==="Delivery")de++;else pu++;
+    var a=o.amount||0;tot+=a;if(o.pay==="Cash")cs+=a;else if(o.pay==="E-Transfer")et+=a;
+    var d=days[o.date]||(days[o.date]={n:0,amt:0});d.n++;d.amt+=a;
+  });
+  function box(l,v){return '<div class="rbox"><span>'+l+'</span><b>'+v+'</b></div>'}
+  $("rSum").innerHTML=box("Orders",r.length)+box("Tiffin",ti)+box("One-time",ot)+box("Delivery",de)+box("Pick up",pu)+box("Total amount",money(tot))+box("Cash",money(cs))+box("E-Transfer",money(et));
   if(!r.length){$("rTable").innerHTML='<div class="empty">No orders in this range.</div>';return}
-  var h='<table><thead><tr><th>Date</th><th>Time</th><th>Customer</th><th>Order</th><th>Type</th><th>Pick up / Delivery</th><th>Address</th><th>Instructions</th><th>Amount</th><th>Cash / ET</th></tr></thead><tbody>';
-  r.forEach(function(o){h+='<tr><td>'+esc(fmtDate(o.date))+'</td><td>'+esc(fmtTime(o.time))+'</td><td>'+esc(o.customer)+'</td><td>'+esc(o.details)+'</td><td>'+esc(o.type)+'</td><td>'+esc(o.mode)+'</td><td>'+esc(o.address||"")+'</td><td>'+esc(o.notes||"")+'</td><td>'+money(o.amount)+'</td><td>'+esc(o.pay||"")+'</td></tr>'});
-  $("rTable").innerHTML=h+'</tbody></table>';
+  var f=$("rFrom").value,t=$("rTo").value;
+  var h='<div class="sub" style="margin:12px 0 0">Period: '+(f?esc(fmtDate(f)):"start")+' to '+(t?esc(fmtDate(t)):"latest")+'</div>',last="";
+  r.forEach(function(o){
+    if(o.date!==last){last=o.date;var d=days[o.date];h+='<div class="rday"><span>'+esc(fmtDate(o.date))+'</span><span>'+d.n+' order'+(d.n===1?'':'s')+' \u00b7 '+money(d.amt)+'</span></div>'}
+    h+='<div class="rord"><div class="rhead"><span class="rtime">'+esc(fmtTime(o.time))+'</span><span class="rname">'+esc(o.customer)+'</span><span class="ramt">'+money(o.amount)+(o.pay?' \u00b7 '+esc(o.pay):'')+'</span></div>'
+      +'<div class="rdet">'+esc(o.details)+'</div>'
+      +'<div class="rmeta"><span class="tag t-'+cls(o.type)+'">'+esc(o.type)+'</span><span class="tag m-'+cls(o.mode)+'">'+esc(o.mode)+'</span></div>'
+      +(o.address?'<div class="rline"><b>Address:</b> '+esc(o.address)+'</div>':'')
+      +(o.notes?'<div class="rline"><b>Instructions:</b> '+esc(o.notes)+'</div>':'')+'</div>';
+  });
+  $("rTable").innerHTML=h;
 }
 function csvCell(s){s=String(s==null?"":s);if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function csv(){
